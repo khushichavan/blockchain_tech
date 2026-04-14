@@ -34,6 +34,7 @@ npm run dev
 ```
 
 Backend runs at `http://localhost:4000`.
+You can also use `backend/.env.txt` (supported by the server) if you prefer that file name.
 
 ## 3) Run Frontend
 

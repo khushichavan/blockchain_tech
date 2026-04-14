@@ -91,6 +91,15 @@ body {
   max-width: 620px;
 }
 
+.refresh-btn {
+  margin-top: 14px;
+  background: #ffffff;
+  color: var(--ink);
+  border: 1px solid #cad7e3;
+  box-shadow: 0 8px 20px rgba(18, 39, 53, 0.08);
+  padding: 9px 12px;
+}
+
 .status-pill {
   border-radius: 999px;
   padding: 10px 14px;

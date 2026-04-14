@@ -2,15 +2,16 @@ import cors from "cors";
 import crypto from "crypto";
 import dotenv from "dotenv";
 import express from "express";
-import { Contract, JsonRpcProvider, Wallet } from "ethers";
+import { Contract, JsonRpcProvider, Wallet, isAddress } from "ethers";
 import fs from "fs/promises";
 import path from "path";
 import { fileURLToPath } from "url";
 
-dotenv.config();
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+dotenv.config();
+dotenv.config({ path: path.join(__dirname, ".env.txt"), override: false });
+
 const DATA_DIR = path.join(__dirname, "data");
 const DATA_FILE = path.join(DATA_DIR, "patients.json");
 const DEPLOY_OUTPUT_FILE = path.join(__dirname, "..", "blockchain", "deploy-output.json");
@@ -79,25 +80,84 @@ async function createBlockchainClient() {
   const rpcUrl =
     process.env.BLOCKCHAIN_RPC_URL || deployment?.rpcUrl || "http://127.0.0.1:8545";
   const privateKey = process.env.PRIVATE_KEY || DEFAULT_LOCAL_PRIVATE_KEY;
+  const base = {
+    rpcUrl,
+    contractAddress: contractAddress || null
+  };
 
   if (!contractAddress || !privateKey) {
     return {
       configured: false,
       reason:
         "Blockchain is not configured. Deploy the contract and set CONTRACT_ADDRESS/PRIVATE_KEY.",
-      contract: null
+      contract: null,
+      ...base
+    };
+  }
+
+  if (!isAddress(contractAddress)) {
+    return {
+      configured: false,
+      reason: `Invalid CONTRACT_ADDRESS: ${contractAddress}`,
+      contract: null,
+      ...base
     };
   }
 
   const provider = new JsonRpcProvider(rpcUrl);
-  const wallet = new Wallet(privateKey, provider);
+  try {
+    await provider.getBlockNumber();
+  } catch {
+    return {
+      configured: false,
+      reason: `Blockchain node is unreachable at ${rpcUrl}. Start the local node first.`,
+      contract: null,
+      ...base
+    };
+  }
+
+  let wallet;
+  try {
+    wallet = new Wallet(privateKey, provider);
+  } catch {
+    return {
+      configured: false,
+      reason: "Invalid PRIVATE_KEY format.",
+      contract: null,
+      ...base
+    };
+  }
+
+  let code = "0x";
+  try {
+    code = await provider.getCode(contractAddress);
+  } catch {
+    return {
+      configured: false,
+      reason: "Failed to validate contract deployment on chain.",
+      contract: null,
+      walletAddress: wallet.address,
+      ...base
+    };
+  }
+
+  if (!code || code === "0x") {
+    return {
+      configured: false,
+      reason:
+        "No contract found at CONTRACT_ADDRESS on this chain. Run blockchain deploy again.",
+      contract: null,
+      walletAddress: wallet.address,
+      ...base
+    };
+  }
+
   const contract = new Contract(contractAddress, CONTRACT_ABI, wallet);
 
   return {
     configured: true,
     reason: null,
-    rpcUrl,
-    contractAddress,
+    ...base,
     walletAddress: wallet.address,
     contract
   };

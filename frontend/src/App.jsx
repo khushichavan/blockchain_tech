@@ -37,6 +37,19 @@ function App() {
     loadAll();
   }, []);
 
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      try {
+        const healthRes = await getHealth();
+        setHealth(healthRes);
+      } catch {
+        // Keep last known health in UI when polling fails.
+      }
+    }, 8000);
+
+    return () => clearInterval(timer);
+  }, []);
+
   const stats = useMemo(() => {
     const total = patients.length;
     const uniqueConditions = new Set(patients.map((p) => p.condition.toLowerCase())).size;
@@ -85,6 +98,7 @@ function App() {
   }
 
   const chainConfigured = Boolean(health?.blockchain?.configured);
+  const chainReason = health?.blockchain?.reason || "";
 
   return (
     <div className="page-shell">
@@ -99,6 +113,9 @@ function App() {
             <p className="subtext">
               A lightweight dashboard to manage patient records with blockchain-backed integrity.
             </p>
+            <button className="refresh-btn" onClick={loadAll} disabled={loading}>
+              {loading ? "Refreshing..." : "Refresh Data"}
+            </button>
           </div>
           <div className={`status-pill ${chainConfigured ? "ok" : "bad"}`}>
             {chainConfigured ? "Blockchain Connected" : "Blockchain Not Configured"}
@@ -177,7 +194,8 @@ function App() {
 
             {!chainConfigured && (
               <p className="hint">
-                Deploy the contract first. Backend must expose a valid contract address.
+                {chainReason ||
+                  "Deploy the contract first. Backend must expose a valid contract address."}
               </p>
             )}
           </article>
